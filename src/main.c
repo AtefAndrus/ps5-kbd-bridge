@@ -22,7 +22,7 @@
 static volatile uint32_t dbg_seq;
 static volatile struct {
     bool     mounted;
-    uint8_t  dev, inst, proto, layouts, rid0;
+    uint8_t  dev, inst, proto, hidproto, layouts, rid0;
     int      fmt0;
     uint32_t umount_cnt, fail_cnt, rep_cnt;
     uint8_t  mod, k0, k1, k2;
@@ -55,11 +55,13 @@ static void dbg_task(void) {
 
     if (dbg_seq == last) return;
     last = dbg_seq;
-    char b[176];
+    char b[192];
     int n = snprintf(b, sizeof b,
-        "[host] mount=%d dev=%u inst=%u proto=%u layouts=%u rid0=0x%02X fmt0=%d "
-        "umount=%lu fail=%lu rep=%lu mod=0x%02X k=%02X %02X %02X\r\n",
-        dbg.mounted, dbg.dev, dbg.inst, dbg.proto, dbg.layouts, dbg.rid0, dbg.fmt0,
+        "[host] mount=%d dev=%u inst=%u itf_proto=%u hid_proto=%u(0=boot,1=report) "
+        "layouts=%u rid0=0x%02X fmt0=%d umount=%lu fail=%lu rep=%lu "
+        "mod=0x%02X k=%02X %02X %02X\r\n",
+        dbg.mounted, dbg.dev, dbg.inst, dbg.proto, dbg.hidproto,
+        dbg.layouts, dbg.rid0, dbg.fmt0,
         (unsigned long)dbg.umount_cnt, (unsigned long)dbg.fail_cnt,
         (unsigned long)dbg.rep_cnt, dbg.mod, dbg.k0, dbg.k1, dbg.k2);
     if (n > 0) { tud_cdc_write(b, (uint32_t)n); tud_cdc_write_flush(); }
@@ -99,6 +101,11 @@ static void core1_main(void) {
     pio_cfg.pin_dp = PIO_USB_DP_PIN_DEFAULT;   // = 12（CMake で定義）
     tuh_configure(1, TUH_CFGID_RPI_PIO_USB_CONFIGURATION, &pio_cfg);
 
+    // TinyUSB ホスト HID の既定は Boot protocol。Boot を素直に従う機（有線 8BitDo 等）は
+    // Report ID 無し 8B Boot を送り、Report ID 付き NKRO 前提の解析と不整合になる。
+    // Report protocol を強制 → 全機が記述子どおり（8BitDo は RID 0x0C NKRO）を送出（仕様書 8.2/8.3）。
+    tuh_hid_set_default_protocol(HID_PROTOCOL_REPORT);
+
     tuh_init(1);                                // rhport1 = PIO host
     while (true) {
         tuh_task();
@@ -120,12 +127,15 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
         led_set(LED_HID_FOUND);
         s_kbd_dev = dev_addr; s_kbd_inst = instance;   // この IF を Keyboard として採用
         hostparse_reset();
+        // 既定 Boot を上書きし Report protocol を明示要求（記述子どおりの送出にさせる）
+        tuh_hid_set_protocol(dev_addr, instance, HID_PROTOCOL_REPORT);
     }
 #if BRIDGE_DEBUG
     uint8_t cnt = 0, rid0 = 0; int fmt0 = 0;
     hostparse_debug_info(&cnt, &rid0, &fmt0);
     dbg.mounted = true; dbg.dev = dev_addr; dbg.inst = instance;
-    dbg.proto = itf_proto; dbg.layouts = ok ? cnt : 0;
+    dbg.proto = itf_proto; dbg.hidproto = tuh_hid_get_protocol(dev_addr, instance);
+    dbg.layouts = ok ? cnt : 0;
     dbg.rid0 = rid0; dbg.fmt0 = fmt0; dbg_bump();
 #endif
     tuh_hid_receive_report(dev_addr, instance); // 次レポート要求
@@ -153,6 +163,7 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
     bool ok = hostparse_feed(report, len);
     if (!ok) led_set(LED_ERROR);                // 仕様書 15: 解釈不能は LED エラー
 #if BRIDGE_DEBUG
+    dbg.hidproto = tuh_hid_get_protocol(dev_addr, instance); // set 後の実値を反映
     if (ok) {
         boot_kb_report_t r; hostparse_get_boot_report(&r);
         dbg.rep_cnt++; dbg.mod = r.modifier;
