@@ -60,6 +60,21 @@ layout.nkro_bitmap_bytes  = 15;  // 120bit
   NKRO(0x0C) を Boot へ変換し `mod`/`k` が打鍵に追従。composite の Mouse/Vendor IF は
   Keyboard instance 限定処理で無視（`fail` 誤計上を排除する修正を実装）。
 
+## 有線 8BitDo（2dc8:5200）と Report protocol 強制（2026-05-17）
+
+- 有線 8BitDo Retro Keyboard 本体（`2dc8:5200`、ドングルは `2dc8:5201`）の
+  Keyboard IF Report Descriptor / wire レポートは**ドングルと同一**（RID 0x0C NKRO 17B）。
+- 当初ブリッジ経由で有線のみ全 `fail`・`rep=0`。原因は **TinyUSB ホスト HID 既定が Boot
+  protocol** で、有線機がそれに従い Report ID 無し 8B Boot を送出 → RID 付き NKRO 前提の
+  解析と不整合（ドングルは Boot 指定を無視し NKRO 送出のため動いていた）。
+- 対策: `tuh_hid_set_default_protocol(HID_PROTOCOL_REPORT)` ＋ mount 時
+  `tuh_hid_set_protocol(REPORT)`。→ 有線機も記述子どおり RID 0x0C NKRO を送出。
+- 実機確認: `mount=1 inst=1 itf_proto=1 hid_proto=1(report) layouts=3`、
+  `rep` 連続増加、`k=04 07 09`(a/d/f)・`mod=0x01`(LCtrl) 等が打鍵追従。
+  **ドングル/有線とも NKRO で動作（per-device 切替不要）**。
+- 残ノイズ: 起動直後 `fail` が一定数（protocol 交渉成立前の Boot 取りこぼし）で停止、
+  `umount` 1 回（列挙整定の一過性）。以後安定。LED/fail の過渡抑制は任意改善。
+
 ## IF2 Report Descriptor デコード（debugfs rdesc 1 行目より）
 
 - RID 1 : 標準 6KRO（8mod bit + 1 reserved + 5LED + 6×8bit key array, Usage 0..0xF1）

@@ -1,8 +1,8 @@
 # PS5 HID Keyboard Bridge for 8BitDo Retro Mechanical Keyboard 仕様書
 
-Version: 0.3  
+Version: 0.4  
 作成日: 2026-05-16  
-改訂日: 2026-05-16  
+改訂日: 2026-05-17  
 対象基板: Waveshare RP2350-USB-A
 
 ---
@@ -14,6 +14,7 @@ Version: 0.3
 | 0.1 | 2026-05-16 | 初版 |
 | 0.2 | 2026-05-16 | 技術レビュー反映。クロック規定の追加、Report ID対応の必須化、NKRO入力解析の扱い見直し、ツールチェーンのバージョン固定、RP2350ステッピング確認、デバイス側コントロール転送処理の明記、遅延境界条件の明記、問題定義の中立化、実測工程の前置き。 |
 | 0.3 | 2026-05-16 | 一次情報検証反映。**基板の USB-A ホスト終端の前提を訂正（R13 = D+ の 1.5KΩ device 用プルアップが実装されておりホスト不動作。除去必須。公式回路図で確定）**。クロック規定を「48MHz 整数分周」基準へ精緻化。リスク表に R13・composite 列挙 descriptor 失敗を追加。BOM にはんだ工具を追加。実装着手前確認・初期開発順序に R13 除去/ホスト終端確認を前置。ファイル名をバージョン非依存化（版は本欄で管理）。 |
+| 0.4 | 2026-05-17 | 実機検証反映。R13 除去で USB ホスト復活を実証。8BitDo はドングル/有線とも RID 0x0C NKRO を送出。**ホスト HID を Report protocol 強制**しないと、Boot を素直に従う有線 8BitDo が Report ID 無し Boot を送り解析不整合になる点を追加（8.2/リスク/25）。両機 NKRO 経路で動作確認。 |
 
 ### 0.1 実装着手前の必須確認事項（v0.2追記）
 
@@ -558,6 +559,7 @@ while true:
 |---|---|---|
 | **基板D+プルアップ R13（最重要）** | R13(1.5KΩ)がD+を device 用にプルアップしておりUSBホスト不動作（検出/ホットプラグ/LS不可） | **R13除去（13.2）**。着手前確認の最優先項目（0.1節0）。E9とは別件 |
 | ドングルがcomposite/動的列挙 | RP2350 PIOホストでdescriptor読取り失敗の報告あり（例: 8BitDo Wireless Adapter 2） | 全IF列挙＋Report Descriptor解析＋Report ID解釈（8.2）、Phase 0実測で確定 |
+| HIDホスト既定がBoot protocol | Bootを素直に従う機（有線8BitDo）がReport ID無しBootを送り、RID付きNKRO前提の解析と不整合（全fail） | ホストで Report protocol を明示強制（`tuh_hid_set_default_protocol`／mount時 `tuh_hid_set_protocol(REPORT)`）。実機で両機NKRO動作確認（8.2） |
 | 8BitDoドングルがReport ID付き/特殊HID | Report ID誤処理でキー誤読 | Report ID解釈を必須化（8.2） |
 | ドングルがNKRO形式で送出 | 6KRO前提では入力取得不能 | 実測で形式確定、NKRO形式なら入力解析を初期必須化（8.3） |
 | PS5がDescriptorを嫌う | 認識しない可能性 | Boot Keyboard単独に絞る |
@@ -692,3 +694,10 @@ Report Descriptorおよび実HIDレポートのダンプはDebugモードのCDC�
 | BOMの訂正（21） | R13除去のはんだ作業が前提のため「抵抗・工具不要」を訂正。はんだ工具を必須、15KΩを任意で追加。 |
 | ファイル名のバージョン非依存化（本書） | 版管理は本文Version欄＋改訂履歴＋gitで行う方針。ファイル名から版番号を除去。 |
 | 固定バージョンのビルド検証（14.1関連） | gcc-arm 14.2.Rel1 / cmake 3.31.12 / Pico SDK 2.1.1 / Pico-PIO-USB 0.7.2 / TinyUSB(SDK同梱) でRP2350向けUF2ビルド通過を確認（実機動作確認は0.1節0以降）。詳細は docs/01-pinned-versions.md。 |
+
+### v0.4 追加根拠
+
+| 変更項目 | 根拠 |
+|---|---|
+| R13 除去の実機実証（13.2, 0.1, 22.3） | Debug+CDC で除去前 `host_mounted=0` → 除去後 8BitDo を列挙し NKRO 解析・打鍵追従。R13 が原因と確定、240MHz/PIO/配線健全も裏付け（docs/00-board-investigation.md）。 |
+| Report protocol 強制（8.2, リスク） | TinyUSB ホスト HID 既定は Boot。ドングルは Boot 指定を無視し RID 0x0C NKRO 送出（動作）、有線 8BitDo は Boot に従い RID 無し Boot 送出 → RID 付き NKRO 前提解析と不整合で全 fail。Report protocol を明示強制し記述子どおりの送出に統一、ドングル/有線とも NKRO 経路で動作確認（docs/00-dongle-investigation.md）。NKRO 出力は引き続き対象外（6 キー Boot へ丸め: 7.2/8.3）。 |
