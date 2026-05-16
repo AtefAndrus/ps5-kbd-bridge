@@ -54,4 +54,7 @@ void hostparse_on_disconnect(void);
 // 状態リセット（レイアウトは保持）
 void hostparse_reset(void);
 
+// デバッグ用: 現在のレイアウト概要（先頭エントリの Report ID / 形式）
+void hostparse_debug_info(uint8_t *count, uint8_t *rid0, int *fmt0);
+
 #endif // HOST_PARSER_H_

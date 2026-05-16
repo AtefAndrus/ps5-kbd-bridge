@@ -1,6 +1,6 @@
 # CMake / FetchContent（Pico SDK・Pico-PIO-USB はここに clone される）
-/build/
-/build/_deps/
+# build*/ : 通常(build) / Debug(build-debug) など全ビルドツリー
+/build*/
 
 # 生成物
 *.uf2

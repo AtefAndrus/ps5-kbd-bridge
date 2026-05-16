@@ -15,6 +15,38 @@
 
 #include "host_parser.h"
 
+// ---- Debug モードのホスト列挙ログ（仕様書 22.2）----------------------------
+// R13 除去前後の合否を CDC で可視化する。core1(host) は volatile へ書き、
+// core0(device) の dbg_task() が CDC へ出力（stack を跨いだ tud 呼び出しを避ける）。
+#if BRIDGE_DEBUG
+static volatile uint32_t dbg_seq;
+static volatile struct {
+    bool     mounted;
+    uint8_t  dev, inst, proto, layouts, rid0;
+    int      fmt0;
+    uint32_t umount_cnt, fail_cnt, rep_cnt;
+    uint8_t  mod, k0, k1, k2;
+} dbg;
+static inline void dbg_bump(void) { dbg_seq++; }
+static void dbg_task(void) {
+    static uint32_t last = 0xFFFFFFFFu;
+    if (!tud_cdc_connected()) return;
+    if (dbg_seq == last) return;
+    last = dbg_seq;
+    char b[176];
+    int n = snprintf(b, sizeof b,
+        "[host] mount=%d dev=%u inst=%u proto=%u layouts=%u rid0=0x%02X fmt0=%d "
+        "umount=%lu fail=%lu rep=%lu mod=0x%02X k=%02X %02X %02X\r\n",
+        dbg.mounted, dbg.dev, dbg.inst, dbg.proto, dbg.layouts, dbg.rid0, dbg.fmt0,
+        (unsigned long)dbg.umount_cnt, (unsigned long)dbg.fail_cnt,
+        (unsigned long)dbg.rep_cnt, dbg.mod, dbg.k0, dbg.k1, dbg.k2);
+    if (n > 0) { tud_cdc_write(b, (uint32_t)n); tud_cdc_write_flush(); }
+}
+#else
+#define dbg_bump()  ((void)0)
+#define dbg_task()  ((void)0)
+#endif
+
 // ---- LED 状態（仕様書 11）。RGB LED ドライバは実装時確定 ----
 typedef enum {
     LED_BOOT, LED_USBA_IDLE, LED_USBA_ENUM_OK, LED_HID_FOUND,
@@ -58,10 +90,16 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
     //   を構築。8BitDo 2.4G は Report ID 0x0C の NKRO bitmap を送出
     //   （docs/00-dongle-investigation.md）。Mouse/Vendor IF はレイアウト 0 件で無視される。
     uint8_t itf_proto = tuh_hid_interface_protocol(dev_addr, instance);
-    if (hostparse_derive_layouts(desc_report, desc_len, itf_proto)) {
-        led_set(LED_HID_FOUND);
-    }
+    bool ok = hostparse_derive_layouts(desc_report, desc_len, itf_proto);
+    if (ok) led_set(LED_HID_FOUND);
     hostparse_reset();
+#if BRIDGE_DEBUG
+    uint8_t cnt = 0, rid0 = 0; int fmt0 = 0;
+    hostparse_debug_info(&cnt, &rid0, &fmt0);
+    dbg.mounted = true; dbg.dev = dev_addr; dbg.inst = instance;
+    dbg.proto = itf_proto; dbg.layouts = ok ? cnt : 0;
+    dbg.rid0 = rid0; dbg.fmt0 = fmt0; dbg_bump();
+#endif
     tuh_hid_receive_report(dev_addr, instance); // 次レポート要求
 }
 
@@ -69,13 +107,25 @@ void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
     (void)dev_addr; (void)instance;
     hostparse_on_disconnect();                  // 仕様書 15: 全リリース
     led_set(LED_USBA_IDLE);
+#if BRIDGE_DEBUG
+    dbg.mounted = false; dbg.umount_cnt++; dbg_bump();
+#endif
 }
 
 void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
                                 uint8_t const *report, uint16_t len) {
-    if (!hostparse_feed(report, len)) {
-        led_set(LED_ERROR);                     // 仕様書 15
+    bool ok = hostparse_feed(report, len);
+    if (!ok) led_set(LED_ERROR);                // 仕様書 15
+#if BRIDGE_DEBUG
+    if (ok) {
+        boot_kb_report_t r; hostparse_get_boot_report(&r);
+        dbg.rep_cnt++; dbg.mod = r.modifier;
+        dbg.k0 = r.keycode[0]; dbg.k1 = r.keycode[1]; dbg.k2 = r.keycode[2];
+    } else {
+        dbg.fail_cnt++;
     }
+    dbg_bump();
+#endif
     tuh_hid_receive_report(dev_addr, instance); // 継続ポーリング
 }
 
@@ -145,6 +195,7 @@ int main(void) {
     while (true) {
         tud_task();                       // USB Device task
         send_boot_report_if_changed();    // 変換結果を PS5/PC へ
+        dbg_task();                       // Debug: ホスト列挙ログ(CDC)
         led_task();                       // LED 状態更新（低頻度）
     }
 }

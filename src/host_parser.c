@@ -205,3 +205,9 @@ bool hostparse_feed(const uint8_t *data, uint16_t len) {
 void hostparse_get_boot_report(boot_kb_report_t *out) {
     if (out) *out = s_report;
 }
+
+void hostparse_debug_info(uint8_t *count, uint8_t *rid0, int *fmt0) {
+    if (count) *count = s_layout_count;
+    if (rid0)  *rid0  = s_layout_count ? s_layouts[0].report_id : 0;
+    if (fmt0)  *fmt0  = s_layout_count ? (int)s_layouts[0].format : 0;
+}
