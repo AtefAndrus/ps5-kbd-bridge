@@ -1,6 +1,6 @@
 # CLAUDE.md — ps5-kbd-bridge
 
-RP2350-USB-A 上の C ファームウェア。8BitDo（2.4G ドングル＝主対象／有線＝任意）の USB HID を受け、PS5 へ単一 USB HID Boot Keyboard として再出力する。概要・手順は `README.md`、設計の確定文言は `ps5_hid_keyboard_bridge_spec.md`、経緯・実測は `docs/`（索引 `docs/README.md`）。本ファイルは重複させず、作業規則のみ。
+RP2350-USB-A 上の C ファームウェア。8BitDo（2.4G ドングル＝主対象／有線＝任意）の USB HID を受け、PS5 へ単一 USB HID Boot Keyboard として再出力する。概要・手順は `README.md`、設計の確定文言は `docs/SPEC.md`、経緯・実測は `docs/`（索引 `docs/README.md`）。本ファイルは重複させず、作業規則のみ。
 
 ## 応答・記述
 

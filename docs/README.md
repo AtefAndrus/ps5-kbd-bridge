@@ -1,9 +1,10 @@
 # docs/ — 調査・実験・固定情報の索引
 
-本プロジェクトの設計判断は実機実測に強く依存する。ここはその一次記録。仕様そのものはリポジトリ直下 [`ps5_hid_keyboard_bridge_spec.md`](../ps5_hid_keyboard_bridge_spec.md)。
+本プロジェクトの設計判断は実機実測に強く依存する。ここはその一次記録。仕様そのものは [`SPEC.md`](./SPEC.md)。
 
 | ファイル | 種別 | 内容 |
 |---|---|---|
+| [`SPEC.md`](./SPEC.md) | 仕様書 | 設計の確定文言（真実ソース）。版は本文 Version で管理 |
 | [`03-remaining-work.md`](./03-remaining-work.md) | **残作業 SSoT** | 未了タスクの唯一の真実。やること・状態・受け入れ条件はここだけで管理 |
 | [`02-development-log.md`](./02-development-log.md) | 経緯ログ | 着手〜現在の時系列ナラティブ（判断・実験・根拠）。**経緯を読むならここ** |
 | [`00-board-investigation.md`](./00-board-investigation.md) | 実測リファレンス | RP2350 ステッピング（A2）、**R13 = D+ プルアップ問題**（公式回路図、除去前/後の実測）、WS2812/GP16 |
@@ -12,6 +13,7 @@
 
 ## 読み方
 
+- **確定仕様（何を作るか）** → `SPEC.md`
 - **これから何をやるか（残タスク）** → `03-remaining-work.md`（SSoT）
 - **何が起きたか／なぜこの設計か** を知りたい → `02-development-log.md`
 - **R13 をどう同定・除去するか** → `00-board-investigation.md`

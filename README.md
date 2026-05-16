@@ -7,7 +7,7 @@
         --USB--> [RP2350-USB-A: USB-A=PIO Host] --変換--> [USB-C=Device] --USB--> [PS5/PC]
 ```
 
-- 詳細仕様: [`ps5_hid_keyboard_bridge_spec.md`](./ps5_hid_keyboard_bridge_spec.md)
+- 詳細仕様: [`docs/SPEC.md`](./docs/SPEC.md)
 - 経緯・実験記録: [`docs/`](./docs/README.md)
 
 ---
@@ -151,8 +151,8 @@ Debug ファームは USB-C 側に CDC を生やし、ホスト列挙・解析�
 | `src/tusb_config.h` | TinyUSB 構成（Boot KB device / HID host / Debug 時 CDC）|
 | `src/usb_descriptors.c` | USB Device 記述子（単一 Boot Keyboard、Debug 時 +CDC）|
 | `src/host_parser.{c,h}` | 入力 HID → Boot Keyboard 化（Report ID/6KRO/NKRO）|
-| `ps5_hid_keyboard_bridge_spec.md` | 仕様書（版は本文 Version で管理）|
-| `docs/` | 調査記録・固定バージョン・開発ログ（[索引](./docs/README.md)）|
+| `docs/SPEC.md` | 仕様書（版は本文 Version で管理）|
+| `docs/` | 仕様・調査記録・固定バージョン・開発ログ・残作業（[索引](./docs/README.md)）|
 
 ---
 
