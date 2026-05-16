@@ -156,14 +156,15 @@ static void compose(uint8_t modifier, const uint8_t *usages, uint8_t n_usages) {
 }
 
 // ---------------- 受信処理 ----------------
-bool hostparse_feed(const uint8_t *data, uint16_t len) {
-    if (!data || len == 0) return false;
+hostparse_result_t hostparse_feed(const uint8_t *data, uint16_t len) {
+    if (!data || len == 0) return HOSTPARSE_IGNORED;   // 中身なし＝無視（正常）
 
     const uint8_t *p = data;
     uint16_t       n = len;
     uint8_t        rid = 0;
 
     if (s_has_report_id) {
+        if (len < 1) return HOSTPARSE_IGNORED;
         rid = data[0];
         p = data + 1;
         n = (uint16_t)(len - 1);
@@ -173,19 +174,23 @@ bool hostparse_feed(const uint8_t *data, uint16_t len) {
     for (uint8_t k = 0; k < s_layout_count; k++) {
         if (s_layouts[k].valid && s_layouts[k].report_id == rid) { L = &s_layouts[k]; break; }
     }
-    if (!L) return false;                 // Keyboard 以外/未知 → 破棄（仕様書 8.2/15）
+    // 非対象 Report ID（Mouse/Consumer/System 等、または Boot 過渡で剥がした先頭が
+    // Report ID でない）→ 破棄＝正常（仕様書 7.3）。エラーにしない。
+    if (!L) return HOSTPARSE_IGNORED;
+
+    // ここからは「Keyboard の Report ID」。構造不正は真の解釈不能（仕様書 15）。
+    if (n < (uint16_t)(L->key_offset + L->key_len)) return HOSTPARSE_ERROR;
+    if (L->modifier_offset >= n)                     return HOSTPARSE_ERROR;
 
     uint8_t usages[64];
     uint8_t cnt = 0;
 
     if (L->format == INPUT_FMT_BOOT_6KRO) {
-        if (n < (uint16_t)(L->key_offset + L->key_len)) return false;
         for (uint8_t j = 0; j < L->key_len && cnt < sizeof(usages); j++) {
             uint8_t kc = p[L->key_offset + j];
             if (kc > 3) usages[cnt++] = kc;            // 0..3 は None/ErrorRollOver 等
         }
     } else { // INPUT_FMT_NKRO_BITMAP（昇順で usage を収集）
-        if (n < (uint16_t)(L->key_offset + L->key_len)) return false;
         for (uint8_t by = 0; by < L->key_len; by++) {
             uint8_t bits = p[L->key_offset + by];
             while (bits) {
@@ -197,9 +202,8 @@ bool hostparse_feed(const uint8_t *data, uint16_t len) {
         }
     }
 
-    if (L->modifier_offset >= n) return false;
     compose(p[L->modifier_offset], usages, cnt);
-    return true;
+    return HOSTPARSE_OK;
 }
 
 void hostparse_get_boot_report(boot_kb_report_t *out) {

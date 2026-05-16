@@ -24,7 +24,7 @@ static volatile struct {
     bool     mounted;
     uint8_t  dev, inst, proto, hidproto, layouts, rid0;
     int      fmt0;
-    uint32_t umount_cnt, fail_cnt, rep_cnt;
+    uint32_t umount_cnt, fail_cnt, ignored_cnt, rep_cnt;
     uint8_t  mod, k0, k1, k2;
 } dbg;
 static inline void dbg_bump(void) { dbg_seq++; }
@@ -55,14 +55,15 @@ static void dbg_task(void) {
 
     if (dbg_seq == last) return;
     last = dbg_seq;
-    char b[192];
+    char b[224];
     int n = snprintf(b, sizeof b,
         "[host] mount=%d dev=%u inst=%u itf_proto=%u hid_proto=%u(0=boot,1=report) "
-        "layouts=%u rid0=0x%02X fmt0=%d umount=%lu fail=%lu rep=%lu "
+        "layouts=%u rid0=0x%02X fmt0=%d umount=%lu err=%lu ign=%lu rep=%lu "
         "mod=0x%02X k=%02X %02X %02X\r\n",
         dbg.mounted, dbg.dev, dbg.inst, dbg.proto, dbg.hidproto,
         dbg.layouts, dbg.rid0, dbg.fmt0,
         (unsigned long)dbg.umount_cnt, (unsigned long)dbg.fail_cnt,
+        (unsigned long)dbg.ignored_cnt,
         (unsigned long)dbg.rep_cnt, dbg.mod, dbg.k0, dbg.k1, dbg.k2);
     if (n > 0) { tud_cdc_write(b, (uint32_t)n); tud_cdc_write_flush(); }
 }
@@ -115,6 +116,13 @@ static void core1_main(void) {
 // 採用した Keyboard の (dev, instance)。composite の Mouse/Vendor IF は無視するため記録。
 static uint8_t s_kbd_dev = 0xFF, s_kbd_inst = 0xFF;
 
+// LED エラーのデバウンス（仕様書 15）。一過性/非対象 report で誤点灯しないよう、
+// 連続 ERROR が閾値以上 かつ 一定時間 OK 無し のときだけ ERROR 表示する。
+#define LED_ERR_STREAK     16
+#define LED_ERR_WINDOW_MS  750
+static uint32_t s_err_streak  = 0;
+static uint32_t s_last_ok_ms  = 0;
+
 // ---- Host HID コールバック ----
 void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
                       uint8_t const *desc_report, uint16_t desc_len) {
@@ -160,16 +168,31 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
         tuh_hid_receive_report(dev_addr, instance);
         return;
     }
-    bool ok = hostparse_feed(report, len);
-    if (!ok) led_set(LED_ERROR);                // 仕様書 15: 解釈不能は LED エラー
+    hostparse_result_t res = hostparse_feed(report, len);
+    uint32_t now_ms = to_ms_since_boot(get_absolute_time());
+
+    if (res == HOSTPARSE_OK) {
+        s_err_streak = 0;
+        s_last_ok_ms = now_ms;
+        if (s_led == LED_ERROR) led_set(LED_HID_FOUND);   // (b) ERROR ラッチ解除
+    } else if (res == HOSTPARSE_ERROR) {                   // (c) デバウンス
+        s_err_streak++;
+        if (s_err_streak >= LED_ERR_STREAK &&
+            (now_ms - s_last_ok_ms) > LED_ERR_WINDOW_MS) {
+            led_set(LED_ERROR);                            // 仕様書 15
+        }
+    }
+    // HOSTPARSE_IGNORED: 非対象 report＝正常 → 何もしない（(d) 仕様書 7.3）
 #if BRIDGE_DEBUG
     dbg.hidproto = tuh_hid_get_protocol(dev_addr, instance); // set 後の実値を反映
-    if (ok) {
+    if (res == HOSTPARSE_OK) {
         boot_kb_report_t r; hostparse_get_boot_report(&r);
         dbg.rep_cnt++; dbg.mod = r.modifier;
         dbg.k0 = r.keycode[0]; dbg.k1 = r.keycode[1]; dbg.k2 = r.keycode[2];
-    } else {
+    } else if (res == HOSTPARSE_ERROR) {
         dbg.fail_cnt++;
+    } else {
+        dbg.ignored_cnt++;
     }
     dbg_bump();
 #endif

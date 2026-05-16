@@ -41,9 +41,18 @@ typedef struct {
 bool hostparse_derive_layouts(const uint8_t *desc_report, uint16_t desc_len,
                               uint8_t itf_protocol);
 
+// hostparse_feed の結果（仕様書 7.3 / 15）
+//   OK      : Keyboard レポートを解析し合成レポート更新
+//   IGNORED : 非対象 report（Mouse/Consumer/System 等の別 Report ID）→ 破棄＝正常。エラーにしない
+//   ERROR   : Keyboard の Report ID だが構造が不正（長さ不足等）＝真の解釈不能
+typedef enum {
+    HOSTPARSE_OK = 0,
+    HOSTPARSE_IGNORED,
+    HOSTPARSE_ERROR,
+} hostparse_result_t;
+
 // 受信レポートを投入。先頭 Report ID を解釈し該当レイアウトへ振り分け（仕様書 8.2）。
-// Keyboard 以外/未知 Report ID/解釈不能は false（仕様書 15: LED エラー側で扱う）。
-bool hostparse_feed(const uint8_t *data, uint16_t len);
+hostparse_result_t hostparse_feed(const uint8_t *data, uint16_t len);
 
 // 現在の合成 Boot Keyboard レポートを取得（6 キー超過は先着保持・新規破棄: 仕様書 7.2）
 void hostparse_get_boot_report(boot_kb_report_t *out);
