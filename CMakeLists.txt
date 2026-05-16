@@ -88,6 +88,16 @@ target_compile_definitions(ps5_kbd_bridge PRIVATE
     PIO_USB_DP_PIN_DEFAULT=12
 )
 
+# Debug モード: `cmake -DBRIDGE_DEBUG=1` をコンパイラ定義へ伝播（既定 OFF=PS5 モード）。
+# これが無いと #if BRIDGE_DEBUG が常に 0 となり CDC ログが入らない。
+option(BRIDGE_DEBUG "Enable Debug-mode CDC enumeration log" OFF)
+if (BRIDGE_DEBUG)
+    target_compile_definitions(ps5_kbd_bridge PRIVATE BRIDGE_DEBUG=1)
+    message(STATUS "BRIDGE_DEBUG=1 (Debug build: HID + CDC log)")
+else ()
+    message(STATUS "BRIDGE_DEBUG=0 (PS5 build: HID only)")
+endif ()
+
 # tinyusb_board（TinyUSB サンプル用 BSP / hw/bsp の family.c）はリンクしない。
 # 本実装は board_init() を使わず pico_stdlib で自前初期化するため不要。
 # （BSP は BOARD_TUH_RHPORT 等のボード定義を要求しビルド不能になる）
