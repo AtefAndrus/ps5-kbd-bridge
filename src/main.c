@@ -105,6 +105,9 @@ static void core1_main(void) {
     }
 }
 
+// 採用した Keyboard の (dev, instance)。composite の Mouse/Vendor IF は無視するため記録。
+static uint8_t s_kbd_dev = 0xFF, s_kbd_inst = 0xFF;
+
 // ---- Host HID コールバック ----
 void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
                       uint8_t const *desc_report, uint16_t desc_len) {
@@ -113,8 +116,11 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
     //   （docs/00-dongle-investigation.md）。Mouse/Vendor IF はレイアウト 0 件で無視される。
     uint8_t itf_proto = tuh_hid_interface_protocol(dev_addr, instance);
     bool ok = hostparse_derive_layouts(desc_report, desc_len, itf_proto);
-    if (ok) led_set(LED_HID_FOUND);
-    hostparse_reset();
+    if (ok) {
+        led_set(LED_HID_FOUND);
+        s_kbd_dev = dev_addr; s_kbd_inst = instance;   // この IF を Keyboard として採用
+        hostparse_reset();
+    }
 #if BRIDGE_DEBUG
     uint8_t cnt = 0, rid0 = 0; int fmt0 = 0;
     hostparse_debug_info(&cnt, &rid0, &fmt0);
@@ -126,18 +132,26 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
 }
 
 void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
-    (void)dev_addr; (void)instance;
-    hostparse_on_disconnect();                  // 仕様書 15: 全リリース
-    led_set(LED_USBA_IDLE);
+    if (dev_addr == s_kbd_dev && instance == s_kbd_inst) {
+        hostparse_on_disconnect();              // 仕様書 15: 全リリース
+        led_set(LED_USBA_IDLE);
+        s_kbd_dev = s_kbd_inst = 0xFF;
 #if BRIDGE_DEBUG
-    dbg.mounted = false; dbg.umount_cnt++; dbg_bump();
+        dbg.mounted = false; dbg.umount_cnt++; dbg_bump();
 #endif
+    }
 }
 
 void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
                                 uint8_t const *report, uint16_t len) {
+    // 採用した Keyboard IF のみ処理。Mouse/Vendor IF の report は静かに破棄
+    //   （仕様書 7.3/15: 非対象 Usage は破棄。エラー扱いにしない）。
+    if (dev_addr != s_kbd_dev || instance != s_kbd_inst) {
+        tuh_hid_receive_report(dev_addr, instance);
+        return;
+    }
     bool ok = hostparse_feed(report, len);
-    if (!ok) led_set(LED_ERROR);                // 仕様書 15
+    if (!ok) led_set(LED_ERROR);                // 仕様書 15: 解釈不能は LED エラー
 #if BRIDGE_DEBUG
     if (ok) {
         boot_kb_report_t r; hostparse_get_boot_report(&r);

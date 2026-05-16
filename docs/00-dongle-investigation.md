@@ -56,6 +56,9 @@ layout.nkro_bitmap_bytes  = 15;  // 120bit
 
 - [x] **NKRO ビットマップ確認** → `feed_nkro_bitmap()` を初期版で実装必須（仕様書 8.3）。実装済み。
 - [ ] 6KRO 繰延べは該当せず（NKRO 機）。
+- [x] **実機検証済み（2026-05-16, R13除去後）**: `mount=1 inst=2 proto=1 layouts=3`、
+  NKRO(0x0C) を Boot へ変換し `mod`/`k` が打鍵に追従。composite の Mouse/Vendor IF は
+  Keyboard instance 限定処理で無視（`fail` 誤計上を排除する修正を実装）。
 
 ## IF2 Report Descriptor デコード（debugfs rdesc 1 行目より）
 
