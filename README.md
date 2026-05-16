@@ -1,104 +1,177 @@
 # PS5 HID Keyboard Bridge (RP2350-USB-A)
 
-8BitDo 2.4GHz ドングル等の USB HID キーボード入力を RP2350 で受け、PS5 へ
-**単一の USB HID Boot Keyboard** として再出力するブリッジファームウェア。
+8BitDo Retro Mechanical Keyboard（2.4GHz ドングル／有線）の USB HID 入力を
+Waveshare RP2350-USB-A で受け、PS5 へ **単一の USB HID Boot Keyboard** として
+再出力するブリッジファームウェア。PS5 のテキスト・チャット入力、および
+キーボード対応タイトルでの利用を目的とする。
 
-仕様: [`ps5_hid_keyboard_bridge_spec.md`](./ps5_hid_keyboard_bridge_spec.md)
+```
+[8BitDo KB] --2.4G/有線--> [8BitDo ドングル/本体]
+        --USB--> [RP2350-USB-A: USB-A=PIO Host] --変換--> [USB-C=Device] --USB--> [PS5/PC]
+```
+
+- 詳細仕様: [`ps5_hid_keyboard_bridge_spec.md`](./ps5_hid_keyboard_bridge_spec.md)
+- 経緯・実験記録: [`docs/`](./docs/README.md)
 
 ---
 
-## 重要: ハードウェア前提（必読）
+## ステータス
+
+| 項目 | 状態 |
+|---|---|
+| ビルド（PS5 / Debug） | OK（RP2350 ARM-S UF2 生成）|
+| USB ホスト（要 R13 除去）| 実機 OK |
+| 8BitDo 2.4G ドングル | 実機 OK（NKRO→6 キー Boot 変換・修飾キー）|
+| 8BitDo 有線（本体直結）| 実機 OK（Report protocol 強制で NKRO）|
+| 240MHz / PIO USB host | 実機 OK |
+| PC エンドツーエンド（USB-C→PC で打鍵）| 未確認 |
+| PS5 実機 | 未確認 |
+| RGB LED 表示（WS2812/GP16）| 未実装（内部状態ロジックのみ）|
+| VID/PID 確定（仕様書 22.1）| 未確定（暫定 `0xCAFE/0x4001`）|
+
+スコープ: 2.4G ドングルが主対象（必須）。有線 8BitDo は任意対象だが現状動作。
+コントローラ専用タイトルの操作は対象外（仕様書 18）。
+
+---
+
+## 1. ハードウェア
+
+### 必要なもの
+
+| 部品 | 備考 |
+|---|---|
+| Waveshare RP2350-USB-A | メイン基板（RP2350A）|
+| 8BitDo Retro Mechanical Keyboard ＋ 2.4G ドングル | 入力側 |
+| USB-C データケーブル | PS5/PC 接続用（充電専用不可）|
+| はんだごて等 | **R13 除去に必須**（下記）|
+| PC | ビルド・書き込み・デバッグ用 |
+
+### ⚠ 必須の基板改造: R13 の除去
 
 > **Waveshare RP2350-USB-A は素のままでは USB ホストとして動作しない。**
 
-公式回路図で確定済み（[`docs/00-board-investigation.md`](./docs/00-board-investigation.md)）:
+公式回路図で確定（詳細: [`docs/00-board-investigation.md`](./docs/00-board-investigation.md)）。
+USB-A コネクタの D+（GPIO12）に USB device 用 **1.5KΩ プルアップ R13** が実装されており、
+USB ホストのデバイス検出・ホットプラグ・Low-Speed 検出を阻害する（D- 側 R10 は元から非実装）。
+RP2350-E9 erratum とは無関係（回路設計の問題）。
 
-- USB-A コネクタ D+ (GPIO12) に **USB device 用 1.5KΩ プルアップ R13 が実装**されている。
-- このプルアップが USB ホスト動作（デバイス検出・ホットプラグ・LS 検出）を阻害する。
-- 対処: **R13（基板上 pin 6 に最も近い抵抗）を desolder（除去）** する。
-  任意で D+/D- → GND に 15KΩ プルダウンを追加（D- 側 R10 は元から非実装）。
-- これは RP2350-E9 erratum とは無関係（回路設計の問題）。
+手順:
 
-desolder 前に「実機 R13 が実装されているか目視」「有線 USB KB がホスト列挙に失敗するか」を
-必ず確認すること（破壊作業の前に非破壊で再現）。
+1. **同定（無通電・テスター）**: USB-A コネクタの D+ ピン ↔ 3V3 間抵抗を測る。
+   - `≈1.5KΩ` → R13 実装あり。除去が必要。
+   - `開放（>100KΩ）` → 未実装。**除去不要**（基板リビジョン差。ここで終了）。
+   - データ線直列の R11/R12（≈27Ω）は**外さない**。値で判別する。
+2. **非破壊で不動作を再現**（任意だが推奨）: Debug ファーム＋CDC ログ（後述）で、
+   USB-A にキーボードを挿しても `host_mounted=0` のまま＝列挙しないことを確認。
+3. **除去**: R13（D+↔3V3 の 1.5KΩ）を desolder。破壊的で可（二度と使わない）。
+   両パッドにはんだを盛ってブリッジ→こてで温めスライドして落とす等。
+4. **確認**: D+↔3V3 が開放、D+↔GPIO12 が ≈27Ω（データ線健全）、隣接ブリッジ無し。
+5. 任意（安定化）: D+/D- → GND に 15KΩ プルダウンを各 1 本追加。
 
 ---
 
-## 開発環境（WSL2 + Windows）
+## 2. ツールチェーンと依存
 
-ボードは Windows 側 USB に挿さる。WSL2 からは `usbipd-win` で受け渡す。
-
-- **USB-A 側（基板 ↔ 8BitDo ドングル）**: 基板内で完結。PC を経由しない。
-- **USB-C 側（基板 ↔ PC/PS5）**: PC/PS5 が見るのはこちら。
-
-### ツールチェーン（mise 管理）
+ホストツールは [mise](https://mise.jdx.dev/) で固定管理（根拠: [`docs/01-pinned-versions.md`](./docs/01-pinned-versions.md)）。
 
 ```sh
-mise install        # cmake 3.31.12 / ninja 1.13.2 / gcc-arm-none-eabi 14.2.Rel1
+mise trust ./mise.toml
+mise install      # cmake 3.31.12 / ninja 1.13.2 / gcc-arm-none-eabi 14.2.Rel1
 ```
 
-固定バージョンの根拠は [`docs/01-pinned-versions.md`](./docs/01-pinned-versions.md)。
-Pico SDK / Pico-PIO-USB は CMake FetchContent で tag ピン留め（submodule 不使用、`build/_deps` へ自動取得）。
+Pico SDK / Pico-PIO-USB は **CMake FetchContent で tag ピン留め**（git submodule 不使用、
+`build/_deps/` へ自動取得）。TinyUSB は Pico SDK 同梱。picotool は SDK が自動ビルド。
+初回 configure はネット接続が必要。
 
-### ビルド
+---
 
-```sh
-mise exec -- cmake -G Ninja -B build -S .     # 初回は SDK 等を取得（要ネット）
-mise exec -- ninja -C build                   # build/ps5_kbd_bridge.uf2 生成
-```
-
-Debug モード（CDC ログ + Report Descriptor ダンプ用）:
+## 3. ビルド
 
 ```sh
+# PS5 モード（HID 単独。PS5/本番用）
+mise exec -- cmake -G Ninja -B build -S .
+mise exec -- ninja -C build                 # -> build/ps5_kbd_bridge.uf2
+
+# Debug モード（HID + CDC ログ。検証・調査用）
 mise exec -- cmake -G Ninja -B build-debug -S . -DBRIDGE_DEBUG=1
-mise exec -- ninja -C build-debug
+mise exec -- ninja -C build-debug            # -> build-debug/ps5_kbd_bridge.uf2
 ```
 
-### 書き込み（UF2）
-
-BOOTSEL ボタンを押しながら USB-C 接続 → RP2350 ドライブが出現。
-
-- 案A（推奨）: Windows 側に出る RP2350 ドライブへ `.uf2` をドラッグ。
-  WSL からは Windows パスへコピー: `cp build/ps5_kbd_bridge.uf2 /mnt/c/Users/<you>/...`
-- 案B（WSL 完結）: `usbipd attach` で BOOTSEL マスストレージを WSL へ → mount → `cp`。
-  本環境のカスタムカーネル（`usbMassStrageSupported`）は案B が可能。
-
-### シリアルデバッグ（Debug モード）
-
-```sh
-# Windows 管理者で一度だけ:  usbipd bind --busid <id>
-usbipd.exe attach --wsl --busid <id>          # WSL から実行可
-tio /dev/ttyACM0                              # CDC ログ
-```
+`PICO_SDK_PATH` を環境に設定すれば既存ローカル SDK を優先利用可（未設定時は FetchContent）。
 
 ---
 
-## 着手前調査（Phase 0 / 仕様書 0.1・22.3）
+## 4. 書き込み（UF2）
 
-実装の成否は入力側（ドングルの HID をどう読むか）に依存する。スキャフォールド/ビルド前に確定:
+1. 基板の BOOT ボタンを押しながら USB-C を PC に接続 → `RP2350` マスストレージが出現
+2. 生成された `.uf2` をそのドライブへコピー（ドラッグ）→ 自動で再起動
+   - 取り違え防止のため、PS5 用と Debug 用は別名で扱うとよい
 
-1. **8BitDo ドングルの HID ダンプ**（ファーム不要）。
-   ドングルを **PC へ直挿し** → `usbipd bind`(管理者, 一度) → `usbipd attach --wsl` →
-   WSL で Report Descriptor / 実レポートを取得し、Report ID 有無・6KRO/NKRO・
-   修飾キー配置を確定。→ [`docs/00-dongle-investigation.md`](./docs/00-dongle-investigation.md)
-2. RP2350 ステッピング確認 → [`docs/00-board-investigation.md`](./docs/00-board-investigation.md)
-3. R13 確認・非破壊ホスト列挙テスト（上記「ハードウェア前提」）
-
-Phase 0 の実測結果が `src/host_parser.c` の 6KRO/NKRO 分岐と
-`tuh_hid_mount_cb`（`src/main.c`）のレイアウト構築の確定根拠となる。
+PS5 接続時は必ず **PS5 モード**（HID 単独）。Debug モードは複合（HID+CDC）で PS5 非推奨。
 
 ---
 
-## 構成
+## 5. 使い方
+
+1. R13 除去済みの基板に PS5 ファームを書き込む
+2. 8BitDo キーボードのモードスイッチを **2.4**（ドングル）または **有線**位置にする
+   - 2.4G: ペアリング済みドングルを基板の **USB-A** に挿す
+   - 有線: 8BitDo 本体をデータ対応 USB-C ケーブルで基板の **USB-A** に挿す
+3. 基板の **USB-C** を PS5（または PC）に接続
+4. PS5 のテキスト欄等で入力。USB-A 抜き差し時は自動復帰
+
+入力は USB HID Usage をそのまま転送（配列/JIS-US 変換なし、仕様書 9）。
+同時押しは最大 6 キー＋修飾（仕様書 7.2）。
+
+---
+
+## 6. デバッグ（Debug モード）
+
+Debug ファームは USB-C 側に CDC を生やし、ホスト列挙・解析状況をログ出力する。
+
+- ログ書式: `[host] mount=.. itf_proto=.. hid_proto=..(0=boot,1=report) layouts=.. rid0=.. fmt0=.. umount=.. err=.. ign=.. rep=.. mod=.. k=..`
+  - `rep` が増え `k`/`mod` が打鍵に追従 → 正常
+  - `err` 増加 → 真の解釈不能 / `ign` 増加 → 非対象 report（正常に破棄）
+- 2 秒ごとに `[hb] t=.. host_mounted=.. rep=..` の生存ログ
+- CDC を開くには **DTR アサートが必要**（`screen`/`tio`/`minicom`、または pyserial で `dtr=True`）。
+  単純な `cat /dev/ttyACM0` では出力されないことがある。
+
+---
+
+## 7. 開発環境メモ（WSL2 + Windows の場合）
+
+本リポジトリは WSL2 上で開発し、基板は Windows 側 USB に挿す構成を想定（任意）。
+
+- USB-A 側（基板↔8BitDo）は基板内で完結し PC を経由しない（WSL/Windows と無関係）
+- USB-C 側（基板↔PC）の受け渡しは [`usbipd-win`](https://github.com/dorssel/usbipd-win)
+  - 初回のみ管理者で `usbipd bind --busid <id>`、以後 `usbipd attach --wsl --busid <id>`
+  - Debug CDC は `/dev/ttyACM0` に出る
+  - 書き込みは Windows 側に出る `RP2350` ドライブへドラッグが最も確実
+  - usbipd で attach 中は Windows 自身は基板をキーボードとして使えない（PC 実機テスト時は `detach`）
+- BOOTSEL マスストレージを WSL へ渡すにはカーネルの USB mass storage 対応が必要
+
+---
+
+## 8. 構成
 
 | パス | 役割 |
 |---|---|
-| `CMakeLists.txt` / `pico_sdk_import.cmake` | ビルド構成・依存 FetchContent ピン |
+| `CMakeLists.txt`, `pico_sdk_import.cmake` | ビルド構成・FetchContent ピン |
 | `mise.toml` | ホストツール固定 |
-| `src/main.c` | 起動処理・メインループ（host=core1 / device=core0）|
-| `src/tusb_config.h` | TinyUSB 構成（Boot KB device / HID host / CDC=Debug）|
-| `src/usb_descriptors.c` | USB Device 記述子（単一 Boot Keyboard）|
+| `src/main.c` | 起動処理・メインループ（host=core1 / device=core0）・LED 状態 |
+| `src/tusb_config.h` | TinyUSB 構成（Boot KB device / HID host / Debug 時 CDC）|
+| `src/usb_descriptors.c` | USB Device 記述子（単一 Boot Keyboard、Debug 時 +CDC）|
 | `src/host_parser.{c,h}` | 入力 HID → Boot Keyboard 化（Report ID/6KRO/NKRO）|
-| `docs/` | 調査記録・固定バージョン |
+| `ps5_hid_keyboard_bridge_spec.md` | 仕様書（版は本文 Version で管理）|
+| `docs/` | 調査記録・固定バージョン・開発ログ（[索引](./docs/README.md)）|
 
-`src/` の解析・LED 周りには Phase 0 確定待ちの `TODO` を明示している。
+---
+
+## 9. 既知の制限 / 対象外
+
+- RGB LED 物理駆動（WS2812/GP16）は未実装（状態ロジックのみ）
+- VID/PID は暫定値（仕様書 22.1 で確定要）
+- NKRO 出力は対象外（入力 NKRO は 6 キー Boot に丸めて出力）
+- USB Hub・複数キーボード同時・Bluetooth・マウス/ゲームパッド変換は対象外（仕様書 18）
+- 入手基板は RP2350 ステッピング **A2**（E9 erratum 未修正）。長時間連続入力の
+  ビット誤りは要重点検証（仕様書 13.1）
