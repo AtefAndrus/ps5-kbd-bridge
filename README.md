@@ -1,9 +1,6 @@
 # PS5 HID Keyboard Bridge (RP2350-USB-A)
 
-8BitDo Retro Mechanical Keyboard（2.4GHz ドングル／有線）の USB HID 入力を
-Waveshare RP2350-USB-A で受け、PS5 へ **単一の USB HID Boot Keyboard** として
-再出力するブリッジファームウェア。PS5 のテキスト・チャット入力、および
-キーボード対応タイトルでの利用を目的とする。
+8BitDo Retro Mechanical Keyboard（2.4GHz ドングル／有線）の USB HID 入力を Waveshare RP2350-USB-A で受け、PS5 へ **単一の USB HID Boot Keyboard** として再出力するブリッジファームウェア。PS5 のテキスト・チャット入力、およびキーボード対応タイトルでの利用を目的とする。
 
 ```
 [8BitDo KB] --2.4G/有線--> [8BitDo ドングル/本体]
@@ -29,8 +26,7 @@ Waveshare RP2350-USB-A で受け、PS5 へ **単一の USB HID Boot Keyboard** �
 | RGB LED 表示（WS2812/GP16）| 未実装（内部状態ロジックのみ）|
 | VID/PID 確定（仕様書 22.1）| 未確定（暫定 `0xCAFE/0x4001`）|
 
-スコープ: 2.4G ドングルが主対象（必須）。有線 8BitDo は任意対象だが現状動作。
-コントローラ専用タイトルの操作は対象外（仕様書 18）。
+スコープ: 2.4G ドングルが主対象（必須）。有線 8BitDo は任意対象だが現状動作。コントローラ専用タイトルの操作は対象外（仕様書 18）。
 
 ---
 
@@ -50,10 +46,7 @@ Waveshare RP2350-USB-A で受け、PS5 へ **単一の USB HID Boot Keyboard** �
 
 > **Waveshare RP2350-USB-A は素のままでは USB ホストとして動作しない。**
 
-公式回路図で確定（詳細: [`docs/00-board-investigation.md`](./docs/00-board-investigation.md)）。
-USB-A コネクタの D+（GPIO12）に USB device 用 **1.5KΩ プルアップ R13** が実装されており、
-USB ホストのデバイス検出・ホットプラグ・Low-Speed 検出を阻害する（D- 側 R10 は元から非実装）。
-RP2350-E9 erratum とは無関係（回路設計の問題）。
+公式回路図で確定（詳細: [`docs/00-board-investigation.md`](./docs/00-board-investigation.md)）。 USB-A コネクタの D+（GPIO12）に USB device 用 **1.5KΩ プルアップ R13** が実装されており、 USB ホストのデバイス検出・ホットプラグ・Low-Speed 検出を阻害する（D- 側 R10 は元から非実装）。 RP2350-E9 erratum とは無関係（回路設計の問題）。
 
 手順:
 
@@ -61,10 +54,8 @@ RP2350-E9 erratum とは無関係（回路設計の問題）。
    - `≈1.5KΩ` → R13 実装あり。除去が必要。
    - `開放（>100KΩ）` → 未実装。**除去不要**（基板リビジョン差。ここで終了）。
    - データ線直列の R11/R12（≈27Ω）は**外さない**。値で判別する。
-2. **非破壊で不動作を再現**（任意だが推奨）: Debug ファーム＋CDC ログ（後述）で、
-   USB-A にキーボードを挿しても `host_mounted=0` のまま＝列挙しないことを確認。
-3. **除去**: R13（D+↔3V3 の 1.5KΩ）を desolder。破壊的で可（二度と使わない）。
-   両パッドにはんだを盛ってブリッジ→こてで温めスライドして落とす等。
+2. **非破壊で不動作を再現**（任意だが推奨）: Debug ファーム＋CDC ログ（後述）で、 USB-A にキーボードを挿しても `host_mounted=0` のまま＝列挙しないことを確認。
+3. **除去**: R13（D+↔3V3 の 1.5KΩ）を desolder。破壊的で可（二度と使わない）。両パッドにはんだを盛ってブリッジ→こてで温めスライドして落とす等。
 4. **確認**: D+↔3V3 が開放、D+↔GPIO12 が ≈27Ω（データ線健全）、隣接ブリッジ無し。
 5. 任意（安定化）: D+/D- → GND に 15KΩ プルダウンを各 1 本追加。
 
@@ -79,9 +70,7 @@ mise trust ./mise.toml
 mise install      # cmake 3.31.12 / ninja 1.13.2 / gcc-arm-none-eabi 14.2.Rel1
 ```
 
-Pico SDK / Pico-PIO-USB は **CMake FetchContent で tag ピン留め**（git submodule 不使用、
-`build/_deps/` へ自動取得）。TinyUSB は Pico SDK 同梱。picotool は SDK が自動ビルド。
-初回 configure はネット接続が必要。
+Pico SDK / Pico-PIO-USB は **CMake FetchContent で tag ピン留め**（git submodule 不使用、 `build/_deps/` へ自動取得）。TinyUSB は Pico SDK 同梱。picotool は SDK が自動ビルド。初回 configure はネット接続が必要。
 
 ---
 
@@ -120,8 +109,7 @@ PS5 接続時は必ず **PS5 モード**（HID 単独）。Debug モードは複
 3. 基板の **USB-C** を PS5（または PC）に接続
 4. PS5 のテキスト欄等で入力。USB-A 抜き差し時は自動復帰
 
-入力は USB HID Usage をそのまま転送（配列/JIS-US 変換なし、仕様書 9）。
-同時押しは最大 6 キー＋修飾（仕様書 7.2）。
+入力は USB HID Usage をそのまま転送（配列/JIS-US 変換なし、仕様書 9）。同時押しは最大 6 キー＋修飾（仕様書 7.2）。
 
 ---
 
@@ -133,8 +121,7 @@ Debug ファームは USB-C 側に CDC を生やし、ホスト列挙・解析�
   - `rep` が増え `k`/`mod` が打鍵に追従 → 正常
   - `err` 増加 → 真の解釈不能 / `ign` 増加 → 非対象 report（正常に破棄）
 - 2 秒ごとに `[hb] t=.. host_mounted=.. rep=..` の生存ログ
-- CDC を開くには **DTR アサートが必要**（`screen`/`tio`/`minicom`、または pyserial で `dtr=True`）。
-  単純な `cat /dev/ttyACM0` では出力されないことがある。
+- CDC を開くには **DTR アサートが必要**（`screen`/`tio`/`minicom`、または pyserial で `dtr=True`）。単純な `cat /dev/ttyACM0` では出力されないことがある。
 
 ---
 
@@ -173,5 +160,4 @@ Debug ファームは USB-C 側に CDC を生やし、ホスト列挙・解析�
 - VID/PID は暫定値（仕様書 22.1 で確定要）
 - NKRO 出力は対象外（入力 NKRO は 6 キー Boot に丸めて出力）
 - USB Hub・複数キーボード同時・Bluetooth・マウス/ゲームパッド変換は対象外（仕様書 18）
-- 入手基板は RP2350 ステッピング **A2**（E9 erratum 未修正）。長時間連続入力の
-  ビット誤りは要重点検証（仕様書 13.1）
+- 入手基板は RP2350 ステッピング **A2**（E9 erratum 未修正）。長時間連続入力のビット誤りは要重点検証（仕様書 13.1）

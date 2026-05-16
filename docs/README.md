@@ -1,7 +1,6 @@
 # docs/ — 調査・実験・固定情報の索引
 
-本プロジェクトの設計判断は実機実測に強く依存する。ここはその一次記録。
-仕様そのものはリポジトリ直下 [`ps5_hid_keyboard_bridge_spec.md`](../ps5_hid_keyboard_bridge_spec.md)。
+本プロジェクトの設計判断は実機実測に強く依存する。ここはその一次記録。仕様そのものはリポジトリ直下 [`ps5_hid_keyboard_bridge_spec.md`](../ps5_hid_keyboard_bridge_spec.md)。
 
 | ファイル | 種別 | 内容 |
 |---|---|---|

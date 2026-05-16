@@ -24,13 +24,9 @@
 
 ### 補足
 
-- TinyUSB は Pico SDK 同梱（`<PICO_SDK_PATH>/lib/tinyusb`、SDK のサブモジュール）。
-  FetchContent で Pico SDK 取得時に **サブモジュール（最低 `lib/tinyusb`）も取得**すること
-  （未取得だと SDK が "USB support will be unavailable" を出す。Context7 / pico-sdk `src/rp2_common/tinyusb/CMakeLists.txt` で確認）。
-- Pico-PIO-USB は TinyUSB が `hw/mcu/raspberry_pi/Pico-PIO-USB` で参照、または `PICO_PIO_USB_PATH` /
-  `PICO_PIO_USB_FETCH_FROM_GIT` で指定。`#define CFG_TUH_RPI_PIO_USB 1` で host を有効化。
-- RP2350 既知の注意: 旧 SDK では `tinyusb/.../raspberrypi/pio_usb/hcd_pio_usb.c` の早期 `return`
-  除去が必要との報告あり。2.1.1/2.2.0 で要否を Phase 2 で確認し、必要なら CMake パッチで吸収（手編集しない）。
+- TinyUSB は Pico SDK 同梱（`<PICO_SDK_PATH>/lib/tinyusb`、SDK のサブモジュール）。 FetchContent で Pico SDK 取得時に **サブモジュール（最低 `lib/tinyusb`）も取得**すること（未取得だと SDK が "USB support will be unavailable" を出す。Context7 / pico-sdk `src/rp2_common/tinyusb/CMakeLists.txt` で確認）。
+- Pico-PIO-USB は TinyUSB が `hw/mcu/raspberry_pi/Pico-PIO-USB` で参照、または `PICO_PIO_USB_PATH` / `PICO_PIO_USB_FETCH_FROM_GIT` で指定。`#define CFG_TUH_RPI_PIO_USB 1` で host を有効化。
+- RP2350 既知の注意: 旧 SDK では `tinyusb/.../raspberrypi/pio_usb/hcd_pio_usb.c` の早期 `return` 除去が必要との報告あり。2.1.1/2.2.0 で要否を Phase 2 で確認し、必要なら CMake パッチで吸収（手編集しない）。
 - クロック: `set_sys_clock_khz(240000, true)` を stdio/USB スタック初期化より前に実行（仕様書 4.3/14.2）。
 
 ## 変更履歴
@@ -42,11 +38,8 @@
 
 ### Phase 2 ビルドで判明した統合上の注意（再現用）
 
-- Pico-PIO-USB の `CMakeLists.txt` は `pico_generate_pio_header` を使うため
-  `pico_sdk_init()` **後**に `add_subdirectory` する（FetchContent は取得のみ＝Populate）。
-- `PICO_PIO_USB_PATH` を `pico_sdk_init()` 前に設定し、`tinyusb_host` の INTERFACE に
-  `pico_pio_usb` をリンクして hcd_pio_usb.c の include を解決。
-- `tinyusb_board`（TinyUSB サンプル BSP `hw/bsp/.../family.c`）はリンクしない。
-  `BOARD_TUH_RHPORT` 未定義でビルド不能。自前 init のため不要。
+- Pico-PIO-USB の `CMakeLists.txt` は `pico_generate_pio_header` を使うため `pico_sdk_init()` **後**に `add_subdirectory` する（FetchContent は取得のみ＝Populate）。
+- `PICO_PIO_USB_PATH` を `pico_sdk_init()` 前に設定し、`tinyusb_host` の INTERFACE に `pico_pio_usb` をリンクして hcd_pio_usb.c の include を解決。
+- `tinyusb_board`（TinyUSB サンプル BSP `hw/bsp/.../family.c`）はリンクしない。 `BOARD_TUH_RHPORT` 未定義でビルド不能。自前 init のため不要。
 - 旧 SDK で報告のあった `hcd_pio_usb.c` の早期 `return` 除去は **2.1.1 では不要**（無改変でビルド通過）。
 - `picotool` は SDK が configure 時に自動ビルド（mise/手動導入不要）。
