@@ -8,20 +8,19 @@ endif ()
 # =============================================================================
 # PS5 HID Keyboard Bridge — RP2350-USB-A
 #
-# 依存ピン留め（仕様書 14.1 / docs/01-pinned-versions.md）:
-#   - Pico SDK     : tag 2.1.1   （CMake FetchContent、lib/tinyusb サブモジュール込み）
-#   - Pico-PIO-USB : tag 0.7.2   （CMake FetchContent）
+# 依存は CMake FetchContent で tag ピン留め（git submodule 不使用。pin は本ファイル
+# の GIT_TAG が唯一の真実）:
+#   - Pico SDK     : tag 2.1.1   （lib/tinyusb サブモジュール込みで取得）
+#   - Pico-PIO-USB : tag 0.7.2
 #   - TinyUSB      : Pico SDK 同梱（個別ピンしない）
-# git submodule は使わない。pin は本ファイルの GIT_TAG が唯一の真実。
 #
-# 注意（Phase 2 ビルド検証で確定）:
-#   - FetchContent で取得した SDK の lib/tinyusb が必要（無いと USB 無効化される）。
-#   - RP2350 で旧 SDK は hcd_pio_usb.c の早期 return 除去が要る報告あり。要否は Phase 2 で確認し、
-#     必要なら CMake パッチで吸収する（SDK/TinyUSB ソースの手編集はしない）。
+# 取得した SDK の lib/tinyusb が無いと USB が無効化される。RP2350 で旧 SDK が要した
+# hcd_pio_usb.c の早期 return 除去は 2.1.1 では不要（必要になれば CMake で吸収し、
+# SDK/TinyUSB ソースは手編集しない）。
 # =============================================================================
 
-set(PICO_SDK_GIT_TAG     "2.1.1" CACHE STRING "Pinned Pico SDK tag (spec 14.1)")
-set(PICO_PIO_USB_GIT_TAG "0.7.2" CACHE STRING "Pinned Pico-PIO-USB tag (spec 14.1)")
+set(PICO_SDK_GIT_TAG     "2.1.1" CACHE STRING "Pinned Pico SDK tag")
+set(PICO_PIO_USB_GIT_TAG "0.7.2" CACHE STRING "Pinned Pico-PIO-USB tag")
 
 # Waveshare RP2350-USB-A は RP2350A 汎用。pico2 ボード定義で代替（USB-A は PIO ホスト、後述）。
 set(PICO_BOARD pico2 CACHE STRING "Target board")
@@ -83,7 +82,7 @@ target_include_directories(ps5_kbd_bridge PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/src
 )
 
-# USB-A ホスト D+ = GPIO12 / D- = GPIO13（公式回路図確定。docs/00-board-investigation.md）
+# USB-A ホスト D+ = GPIO12 / D- = GPIO13（Waveshare 公式回路図より）
 target_compile_definitions(ps5_kbd_bridge PRIVATE
     PIO_USB_DP_PIN_DEFAULT=12
 )
@@ -119,6 +118,6 @@ endif ()
 # UF2 / ELF / map 等を生成
 pico_add_extra_outputs(ps5_kbd_bridge)
 
-# PS5 モードでは CDC を出さない（仕様書 10.1）。stdio は UART/CDC とも既定無効。
+# PS5 モードでは CDC を出さない（複合化すると PS5 が誤認識し得る）。stdio は既定無効。
 pico_enable_stdio_usb(ps5_kbd_bridge 0)
 pico_enable_stdio_uart(ps5_kbd_bridge 0)

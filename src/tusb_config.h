@@ -1,6 +1,6 @@
 // TinyUSB 構成
 //   Device (rhport0, RP2350 ネイティブ USB / USB-C) : Boot Keyboard 単独
-//       …Debug モード時のみ CDC ログを追加（PS5 モードでは複合化しない。仕様書 10 / 22.1）
+//       …Debug モード時のみ CDC ログを追加（PS5 モードでは複合化しない）
 //   Host   (rhport1, Pico-PIO-USB / USB-A)          : HID（8BitDo ドングル）
 #ifndef _TUSB_CONFIG_H_
 #define _TUSB_CONFIG_H_
@@ -47,9 +47,9 @@ extern "C" {
 #define CFG_TUH_RPI_PIO_USB          1                 // USB-A を PIO ホスト化（D+ = GPIO12）
 #define CFG_TUH_MAX_SPEED            OPT_MODE_FULL_SPEED
 
-#define CFG_TUH_HUB                  0                 // 初期版 Hub 非対応（仕様書 6.1）
-#define CFG_TUH_DEVICE_MAX           1                 // 1 台のみ（仕様書 6.1）
-#define CFG_TUH_HID                  4                 // composite/複数 IF を読む余地（仕様書 8.2）
+#define CFG_TUH_HUB                  0                 // Hub 非対応（スコープ外）
+#define CFG_TUH_DEVICE_MAX           1                 // 同時 1 台のみ
+#define CFG_TUH_HID                  4                 // composite/複数 IF を読む余地
 #define CFG_TUH_HID_EPIN_BUFSIZE     64
 #define CFG_TUH_HID_EPOUT_BUFSIZE    64
 #define CFG_TUH_ENUMERATION_BUFSIZE  256

@@ -1,8 +1,8 @@
-// host_parser 実装（実測確定: docs/00-dongle-investigation.md）
+// host_parser 実装
 //
-// 8BitDo 2.4G ドングルは IF2(Keyboard) に複数 Report ID を持ち、2.4G では
-// Report ID 0x0C の NKRO ビットマップを送出（仕様書 8.3 → NKRO 解析を初期実装必須）。
-// Report Descriptor から 6KRO/NKRO 各レイアウトを列挙し、受信 Report ID で振り分ける。
+// 8BitDo は Keyboard IF に複数 Report ID を持ち、2.4G/有線とも Report ID 0x0C の
+// NKRO ビットマップを送出する。Report Descriptor から 6KRO/NKRO 各レイアウトを
+// 列挙し、受信 Report ID で振り分ける。
 #include "host_parser.h"
 #include <string.h>
 
@@ -17,10 +17,10 @@ void hostparse_reset(void) {
 }
 
 void hostparse_on_disconnect(void) {
-    memset(&s_report, 0, sizeof(s_report)); // 仕様書 15: 全リリース
+    memset(&s_report, 0, sizeof(s_report)); // 全キーリリース
 }
 
-// ---------------- Report Descriptor 走査（仕様書 8.2） ----------------
+// ---------------- Report Descriptor 走査 ----------------
 // 短項目のみ対応（対象機器の descriptor は短項目のみ）。Keyboard Usage を含む
 // Input レポートを列挙し、modifier 位置とキー領域（6KRO 配列 / NKRO ビットマップ）を確定。
 bool hostparse_derive_layouts(const uint8_t *d, uint16_t len, uint8_t itf_protocol) {
@@ -127,7 +127,7 @@ bool hostparse_derive_layouts(const uint8_t *d, uint16_t len, uint8_t itf_protoc
     return true;
 }
 
-// ---------------- 先着 6 キー合成（仕様書 7.2） ----------------
+// ---------------- 先着 6 キー合成 ----------------
 // 既存スロットのうち押下継続中は維持し、空きへ新規を昇順で詰める。超過新規は破棄。
 static void compose(uint8_t modifier, const uint8_t *usages, uint8_t n_usages) {
     uint8_t next[6] = {0};
@@ -175,10 +175,10 @@ hostparse_result_t hostparse_feed(const uint8_t *data, uint16_t len) {
         if (s_layouts[k].valid && s_layouts[k].report_id == rid) { L = &s_layouts[k]; break; }
     }
     // 非対象 Report ID（Mouse/Consumer/System 等、または Boot 過渡で剥がした先頭が
-    // Report ID でない）→ 破棄＝正常（仕様書 7.3）。エラーにしない。
+    // Report ID でない）→ 破棄＝正常。エラーにしない。
     if (!L) return HOSTPARSE_IGNORED;
 
-    // ここからは「Keyboard の Report ID」。構造不正は真の解釈不能（仕様書 15）。
+    // ここからは「Keyboard の Report ID」。構造不正は真の解釈不能。
     if (n < (uint16_t)(L->key_offset + L->key_len)) return HOSTPARSE_ERROR;
     if (L->modifier_offset >= n)                     return HOSTPARSE_ERROR;
 

@@ -1,13 +1,13 @@
 // USB Device 記述子（USB-C / PS5・PC 側）
-//   PS5 モード   : 単一 HID Boot Keyboard のみ（仕様書 6.2 / 22.1）
+//   PS5 モード   : 単一 HID Boot Keyboard のみ
 //   Debug モード : 上記 + CDC（ログ用、複合）。BRIDGE_DEBUG=1 で有効
 //
-// TODO(spec 22.1): VID/PID は実装時に「汎用キーボードとして矛盾のない固定値」を確定し
-//   docs に記録する。下記は確定前のプレースホルダ。
+// TODO: VID/PID は「汎用キーボードとして矛盾のない固定値」を確定すること。
+//   下記は確定前のプレースホルダ。
 #include "tusb.h"
 #include "pico/unique_id.h"
 
-#define USB_VID   0xCAFE   // PLACEHOLDER — 仕様書 22.1 で確定すること
+#define USB_VID   0xCAFE   // PLACEHOLDER: 確定値に置き換えること
 #define USB_PID   0x4001   // PLACEHOLDER
 #define USB_BCD   0x0200
 
@@ -34,7 +34,7 @@ const uint8_t *tud_descriptor_device_cb(void) {
 }
 
 // ---------- HID Report Descriptor ----------
-// Report ID 無し = 8 バイト Boot Keyboard（仕様書 7 / 22.1）
+// Report ID 無し = 8 バイト Boot Keyboard
 static const uint8_t desc_hid_report[] = {
     TUD_HID_REPORT_DESC_KEYBOARD()
 };

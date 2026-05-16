@@ -1,6 +1,6 @@
-# ホストビルドツール固定（docs/01-pinned-versions.md / 仕様書 14.1）
-# ソース依存（Pico SDK / Pico-PIO-USB / TinyUSB）は mise 対象外。
-# CMake FetchContent で GIT_TAG ピン留め（CMakeLists.txt 参照）。
+# ホストビルドツールの固定。
+# ソース依存（Pico SDK / Pico-PIO-USB / TinyUSB）は mise 対象外で、
+# CMake FetchContent が GIT_TAG で固定取得する。
 [tools]
 cmake = "3.31.12"
 ninja = "1.13.2"
