@@ -30,7 +30,29 @@ static volatile struct {
 static inline void dbg_bump(void) { dbg_seq++; }
 static void dbg_task(void) {
     static uint32_t last = 0xFFFFFFFFu;
-    if (!tud_cdc_connected()) return;
+    static bool     was_conn = false;
+    static uint32_t hb_ms = 0;
+
+    bool conn = tud_cdc_connected();
+    if (!conn) { was_conn = false; return; }
+
+    char a[160];
+    if (!was_conn) {                       // CDC 接続の立ち上がりでバナー
+        was_conn = true; last = 0xFFFFFFFFu;
+        int m = snprintf(a, sizeof a,
+            "\r\n[boot] ps5-kbd-bridge DEBUG up. clk=240MHz. waiting USB-A device "
+            "(R13 present => mount should NOT appear)\r\n");
+        if (m > 0) { tud_cdc_write(a, (uint32_t)m); tud_cdc_write_flush(); }
+    }
+
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (now - hb_ms >= 2000) {             // 2 秒ごと生存確認（CDC 経路の証明）
+        hb_ms = now;
+        int m = snprintf(a, sizeof a, "[hb] t=%lus host_mounted=%d rep=%lu\r\n",
+            (unsigned long)(now / 1000), dbg.mounted, (unsigned long)dbg.rep_cnt);
+        if (m > 0) { tud_cdc_write(a, (uint32_t)m); tud_cdc_write_flush(); }
+    }
+
     if (dbg_seq == last) return;
     last = dbg_seq;
     char b[176];
