@@ -23,8 +23,10 @@
 | 8BitDo 2.4G ドングル | 実機 OK（NKRO→6 キー Boot 変換・修飾キー）|
 | 8BitDo 有線（本体直結）| 実機 OK（Report protocol 強制で NKRO）|
 | 240MHz / PIO USB host | 実機 OK |
+| PC エンドツーエンド | 実機 OK（ユーザー確認, 2026-05-17）|
+| PS5 実機 | 実機 OK（ユーザー確認, 2026-05-17）|
 
-**未了タスク（PC/PS5 検証・LED 実装・VID/PID 確定 等）は [`docs/03-remaining-work.md`](./docs/03-remaining-work.md) が唯一の真実（SSoT）。** 本 README には複製しない。
+仕様書 20 の **v1.0 完成条件は達成済み**。未了タスク（LED 実装・VID/PID 確定・ソーク 等）は [`docs/03-remaining-work.md`](./docs/03-remaining-work.md) が唯一の真実（SSoT）。本 README には複製しない。
 
 スコープ: 2.4G ドングルが主対象（必須）。有線 8BitDo は任意対象だが現状動作。コントローラ専用タイトルの操作は対象外（仕様書 18）。
 
