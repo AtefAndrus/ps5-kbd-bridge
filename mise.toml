@@ -1,0 +1,7 @@
+# ホストビルドツール固定（docs/01-pinned-versions.md / 仕様書 14.1）
+# ソース依存（Pico SDK / Pico-PIO-USB / TinyUSB）は mise 対象外。
+# CMake FetchContent で GIT_TAG ピン留め（CMakeLists.txt 参照）。
+[tools]
+cmake = "3.31.12"
+ninja = "1.13.2"
+"gcc-arm-none-eabi" = "14.2.Rel1"
