@@ -14,6 +14,8 @@
 
 ## ステータス
 
+検証済み（実機 OK）:
+
 | 項目 | 状態 |
 |---|---|
 | ビルド（PS5 / Debug） | OK（RP2350 ARM-S UF2 生成）|
@@ -21,10 +23,8 @@
 | 8BitDo 2.4G ドングル | 実機 OK（NKRO→6 キー Boot 変換・修飾キー）|
 | 8BitDo 有線（本体直結）| 実機 OK（Report protocol 強制で NKRO）|
 | 240MHz / PIO USB host | 実機 OK |
-| PC エンドツーエンド（USB-C→PC で打鍵）| 未確認 |
-| PS5 実機 | 未確認 |
-| RGB LED 表示（WS2812/GP16）| 未実装（内部状態ロジックのみ）|
-| VID/PID 確定（仕様書 22.1）| 未確定（暫定 `0xCAFE/0x4001`）|
+
+**未了タスク（PC/PS5 検証・LED 実装・VID/PID 確定 等）は [`docs/03-remaining-work.md`](./docs/03-remaining-work.md) が唯一の真実（SSoT）。** 本 README には複製しない。
 
 スコープ: 2.4G ドングルが主対象（必須）。有線 8BitDo は任意対象だが現状動作。コントローラ専用タイトルの操作は対象外（仕様書 18）。
 
@@ -154,10 +154,9 @@ Debug ファームは USB-C 側に CDC を生やし、ホスト列挙・解析�
 
 ---
 
-## 9. 既知の制限 / 対象外
+## 9. 対象外（スコープ）
 
-- RGB LED 物理駆動（WS2812/GP16）は未実装（状態ロジックのみ）
-- VID/PID は暫定値（仕様書 22.1 で確定要）
-- NKRO 出力は対象外（入力 NKRO は 6 キー Boot に丸めて出力）
-- USB Hub・複数キーボード同時・Bluetooth・マウス/ゲームパッド変換は対象外（仕様書 18）
-- 入手基板は RP2350 ステッピング **A2**（E9 erratum 未修正）。長時間連続入力のビット誤りは要重点検証（仕様書 13.1）
+- NKRO 出力（入力 NKRO は 6 キー Boot に丸めて出力）
+- USB Hub・複数キーボード同時・Bluetooth・マウス/ゲームパッド変換・PS5 コントローラ認証（仕様書 18）
+
+未実装・未確定・実機未検証の項目（LED 物理駆動、VID/PID 確定、A2 ソーク 等）は [`docs/03-remaining-work.md`](./docs/03-remaining-work.md)（SSoT）を参照。

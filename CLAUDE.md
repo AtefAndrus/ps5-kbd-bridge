@@ -52,7 +52,7 @@ mise exec -- ninja -C build-debug                    # -> build-debug/ps5_kbd_br
 - `src/tusb_config.h` … TinyUSB 構成
 - `CMakeLists.txt` / `pico_sdk_import.cmake` … ビルド・FetchContent ピン
 
-## 既知の未確定
+## 残作業
 
-- 物理 LED（WS2812/GP16）未実装（状態ロジックのみ）。VID/PID 暫定（仕様書 22.1）。
-- 入手個体は RP2350 **A2**（E9 未修正）。長時間連続入力の安定性は要ソーク。
+未了タスク（LED 実装・VID/PID 確定・PC/PS5 検証・A2 ソーク等）は
+`docs/03-remaining-work.md`（SSoT）が唯一の真実。ここや他所に複製しない。

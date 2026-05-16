@@ -4,13 +4,15 @@
 
 | ファイル | 種別 | 内容 |
 |---|---|---|
-| [`02-development-log.md`](./02-development-log.md) | 経緯ログ | 着手〜現在の時系列ナラティブ（判断・実験・根拠）。**まず読むならここ** |
+| [`03-remaining-work.md`](./03-remaining-work.md) | **残作業 SSoT** | 未了タスクの唯一の真実。やること・状態・受け入れ条件はここだけで管理 |
+| [`02-development-log.md`](./02-development-log.md) | 経緯ログ | 着手〜現在の時系列ナラティブ（判断・実験・根拠）。**経緯を読むならここ** |
 | [`00-board-investigation.md`](./00-board-investigation.md) | 実測リファレンス | RP2350 ステッピング（A2）、**R13 = D+ プルアップ問題**（公式回路図、除去前/後の実測）、WS2812/GP16 |
 | [`00-dongle-investigation.md`](./00-dongle-investigation.md) | 実測リファレンス | 8BitDo の HID 解析（ドングル `2dc8:5201` / 有線 `2dc8:5200`）、Report ID 0x0C NKRO、Report protocol 強制の根拠 |
 | [`01-pinned-versions.md`](./01-pinned-versions.md) | 固定情報 | ツールチェーン／依存の固定版（仕様書 14.1）とビルド統合上の注意 |
 
 ## 読み方
 
+- **これから何をやるか（残タスク）** → `03-remaining-work.md`（SSoT）
 - **何が起きたか／なぜこの設計か** を知りたい → `02-development-log.md`
 - **R13 をどう同定・除去するか** → `00-board-investigation.md`
 - **8BitDo のレポート形式・解析の根拠** → `00-dongle-investigation.md`
