@@ -1,5 +1,9 @@
-// 入力 HID 解析（USB-A / 8BitDo ドングル → Boot Keyboard 化）
-// 仕様書 7 / 8 / 15。実装方針の最終確定は Phase 0 実測（docs/00-dongle-investigation.md）に依存。
+// 入力 HID 解析（USB-A / 8BitDo ドングル等 → Boot Keyboard 化）
+// 仕様書 7 / 8 / 15。実測（docs/00-dongle-investigation.md）に基づく確定実装。
+//
+// 方針（仕様書 8.2）: Report Descriptor を走査し、Keyboard Usage を含む各レポートの
+//   Report ID と形式（6KRO 配列 / NKRO ビットマップ）を列挙して保持。受信時は先頭の
+//   Report ID で該当レイアウトへディスパッチし、対象外（マウス等）は破棄する。
 #ifndef HOST_PARSER_H_
 #define HOST_PARSER_H_
 
@@ -14,28 +18,31 @@ typedef struct __attribute__((packed)) {
     uint8_t keycode[6];   // 6KRO（仕様書 7.2）
 } boot_kb_report_t;
 
-// 入力レポート形式（Phase 0 実測で確定）
 typedef enum {
-    INPUT_FMT_UNKNOWN = 0,
-    INPUT_FMT_BOOT_6KRO,      // Boot 互換キーコード配列（仕様書 8.3）
-    INPUT_FMT_NKRO_BITMAP,    // NKRO ビットマップ（実測で NKRO の場合に初期必須）
+    INPUT_FMT_BOOT_6KRO = 1,  // Boot 互換キーコード配列（Size8 ×N）
+    INPUT_FMT_NKRO_BITMAP,    // NKRO ビットマップ（Size1 ×多数, Usage=bit index）
 } input_format_t;
 
-// マウント済み HID の解析メタ情報（Report Descriptor 解析結果）
+// Keyboard Usage を含む 1 レポートのレイアウト。offset は「Report ID を剥がした後」基準。
 typedef struct {
-    bool      has_report_id;     // 先頭 Report ID prefix を持つか（仕様書 8.2）
-    uint8_t   keyboard_report_id;// Keyboard Usage を含むレポートの Report ID（0 = なし）
-    input_format_t format;       // 6KRO / NKRO ビットマップ
-    uint8_t   nkro_bitmap_offset;// NKRO 時: ビットマップ先頭バイトオフセット
-    uint8_t   nkro_bitmap_bytes; // NKRO 時: ビットマップ長
-    uint8_t   modifier_offset;   // 修飾キーバイトのオフセット
-} host_kb_layout_t;
+    bool           valid;
+    uint8_t        report_id;      // 0 = Report ID prefix なし
+    input_format_t format;
+    uint8_t        modifier_offset;// 修飾キーバイトの位置
+    uint8_t        key_offset;     // 6KRO: 先頭キーバイト / NKRO: ビットマップ先頭
+    uint8_t        key_len;        // 6KRO: 最大キー数 / NKRO: ビットマップ長(byte)
+} kb_report_layout_t;
 
-// レイアウト確定（tuh_hid_mount 時に Report Descriptor から構築）
-void hostparse_set_layout(const host_kb_layout_t *layout);
+#define HOSTPARSE_MAX_LAYOUTS 8
 
-// 受信レポートを投入。Report ID prefix を解釈し、Keyboard Usage のみ抽出（仕様書 8.2）。
-// 成功時 true。対象外レポート/解釈不能は false（仕様書 15: LED エラー側で扱う）。
+// Report Descriptor を走査して Keyboard レポートのレイアウト群を構築（仕様書 8.2）。
+// itf_protocol: HID interface protocol（1=Keyboard）。1 つも取れない場合のフォールバック判定に使用。
+// 1 つ以上構築できれば true。
+bool hostparse_derive_layouts(const uint8_t *desc_report, uint16_t desc_len,
+                              uint8_t itf_protocol);
+
+// 受信レポートを投入。先頭 Report ID を解釈し該当レイアウトへ振り分け（仕様書 8.2）。
+// Keyboard 以外/未知 Report ID/解釈不能は false（仕様書 15: LED エラー側で扱う）。
 bool hostparse_feed(const uint8_t *data, uint16_t len);
 
 // 現在の合成 Boot Keyboard レポートを取得（6 キー超過は先着保持・新規破棄: 仕様書 7.2）
@@ -44,7 +51,7 @@ void hostparse_get_boot_report(boot_kb_report_t *out);
 // 切断時: 全キーリリース（仕様書 15。押しっぱなし防止）
 void hostparse_on_disconnect(void);
 
-// 状態リセット
+// 状態リセット（レイアウトは保持）
 void hostparse_reset(void);
 
 #endif // HOST_PARSER_H_

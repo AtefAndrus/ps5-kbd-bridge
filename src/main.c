@@ -23,9 +23,13 @@ typedef enum {
 
 static volatile led_state_t s_led = LED_BOOT;
 
+// 公式ピンアウト確定: RGB LED = WS2812、DIN = GP16（docs/00-board-investigation.md 2.5）
+#define LED_WS2812_PIN 16
+
 static void led_init(void) {
-    // TODO(spec 11 / 回路図 "RGB" ブロック): WS2812 等の RGB LED 初期化。
+    // TODO(spec 11): GP16 の WS2812 を PIO で駆動して 1 画素 RGB を制御。
     //   PS5 モードでは USB 動作へ影響しないよう低頻度更新にする。
+    //   注意: USB-A 側 PIO USB と PIO/SM 競合しないよう PIO インスタンスを分ける。
 }
 static void led_set(led_state_t st) { s_led = st; }
 static void led_task(void) {
@@ -50,20 +54,14 @@ static void core1_main(void) {
 // ---- Host HID コールバック ----
 void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
                       uint8_t const *desc_report, uint16_t desc_len) {
-    // 仕様書 8.2: 全 HID Interface 列挙 → Report Descriptor 取得 →
-    //   Keyboard Usage を含むレポートと Report ID を確定 → レイアウト構築。
-    host_kb_layout_t layout;
-    memset(&layout, 0, sizeof(layout));
-
-    // TODO(Phase 0 確定): desc_report/desc_len を解析し
-    //   has_report_id / keyboard_report_id / format(6KRO|NKRO) /
-    //   modifier_offset / nkro_* を埋める。docs/00-dongle-investigation.md の実測に従う。
-    (void)desc_report; (void)desc_len;
-    layout.format = INPUT_FMT_BOOT_6KRO;        // 暫定（Phase 0 で上書き）
-    hostparse_set_layout(&layout);
+    // 仕様書 8.2: Report Descriptor を走査し Keyboard レポート群（Report ID / 6KRO|NKRO）
+    //   を構築。8BitDo 2.4G は Report ID 0x0C の NKRO bitmap を送出
+    //   （docs/00-dongle-investigation.md）。Mouse/Vendor IF はレイアウト 0 件で無視される。
+    uint8_t itf_proto = tuh_hid_interface_protocol(dev_addr, instance);
+    if (hostparse_derive_layouts(desc_report, desc_len, itf_proto)) {
+        led_set(LED_HID_FOUND);
+    }
     hostparse_reset();
-
-    led_set(LED_HID_FOUND);
     tuh_hid_receive_report(dev_addr, instance); // 次レポート要求
 }
 
